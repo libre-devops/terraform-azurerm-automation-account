@@ -10,13 +10,20 @@ variable "credentials" {
 }
 
 variable "encryption" {
-  description = "Customer-managed key encryption. Null uses platform-managed keys."
+  description = "Customer-managed key encryption. Null uses platform-managed keys. key_source was removed in azurerm 5 and must be left unset: key_vault_key_id alone selects the customer-managed key."
   type = object({
-    key_vault_key_id          = string
+    key_vault_key_id = string
+    # Removed in 5.0.0. Kept only so that a 4.x value fails loudly: Terraform drops undeclared keys
+    # without a word.
     key_source                = optional(string)
     user_assigned_identity_id = optional(string)
   })
   default = null
+
+  validation {
+    condition     = try(var.encryption.key_source, null) == null
+    error_message = "encryption.key_source was removed in 5.0.0 (azurerm 5): leave it unset, since key_vault_key_id alone selects the customer-managed key (Microsoft.Keyvault)."
+  }
 }
 
 variable "identity" {

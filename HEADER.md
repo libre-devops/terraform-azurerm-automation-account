@@ -30,7 +30,7 @@ tidy map.
 ```hcl
 module "automation_account" {
   source  = "libre-devops/automation-account/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-dev-001"]
   location          = "uksouth"

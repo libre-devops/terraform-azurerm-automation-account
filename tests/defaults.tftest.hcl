@@ -120,3 +120,43 @@ run "rejects_bad_variable_type" {
 
   expect_failures = [var.variables]
 }
+
+# azurerm 5 removed encryption.key_source: the key reaches the account without it, and a 4.x value
+# fails the plan rather than being dropped without a word.
+run "encryption_reaches_account" {
+  command = plan
+
+  variables {
+    identity = {
+      type         = "UserAssigned"
+      identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-001"]
+    }
+    encryption = {
+      key_vault_key_id          = "https://kv-ldo-uks-tst-001.vault.azure.net/keys/cmk-aa/00000000000000000000000000000000"
+      user_assigned_identity_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-001"
+    }
+  }
+
+  assert {
+    condition     = azurerm_automation_account.this.encryption[0].key_vault_key_id == "https://kv-ldo-uks-tst-001.vault.azure.net/keys/cmk-aa/00000000000000000000000000000000"
+    error_message = "encryption.key_vault_key_id should reach the account."
+  }
+
+  assert {
+    condition     = azurerm_automation_account.this.encryption[0].user_assigned_identity_id == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-001"
+    error_message = "encryption.user_assigned_identity_id should reach the account."
+  }
+}
+
+run "rejects_the_4x_encryption_key_source" {
+  command = plan
+
+  variables {
+    encryption = {
+      key_vault_key_id = "https://kv-ldo-uks-tst-001.vault.azure.net/keys/cmk-aa/00000000000000000000000000000000"
+      key_source       = "Microsoft.Keyvault"
+    }
+  }
+
+  expect_failures = [var.encryption]
+}

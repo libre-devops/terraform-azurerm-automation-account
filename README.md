@@ -30,7 +30,7 @@ tidy map.
 ```hcl
 module "automation_account" {
   source  = "libre-devops/automation-account/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-dev-001"]
   location          = "uksouth"
@@ -71,15 +71,15 @@ alongside if you need them).
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17.0, < 2.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | 4.80.0 |
+| ---- | ------- |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | 5.16.0 |
 
 ## Modules
 
@@ -88,7 +88,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azurerm_automation_account.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/automation_account) | resource |
 | [azurerm_automation_credential.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/automation_credential) | resource |
 | [azurerm_automation_job_schedule.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/automation_job_schedule) | resource |
@@ -106,9 +106,9 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_credentials"></a> [credentials](#input\_credentials) | Automation credentials (username/password pairs runbooks retrieve) keyed by name. | <pre>map(object({<br/>    username    = string<br/>    password    = string<br/>    description = optional(string)<br/>  }))</pre> | `{}` | no |
-| <a name="input_encryption"></a> [encryption](#input\_encryption) | Customer-managed key encryption. Null uses platform-managed keys. | <pre>object({<br/>    key_vault_key_id          = string<br/>    key_source                = optional(string)<br/>    user_assigned_identity_id = optional(string)<br/>  })</pre> | `null` | no |
+| <a name="input_encryption"></a> [encryption](#input\_encryption) | Customer-managed key encryption. Null uses platform-managed keys. key\_source was removed in azurerm 5 and must be left unset: key\_vault\_key\_id alone selects the customer-managed key. | <pre>object({<br/>    key_vault_key_id = string<br/>    # Removed in 5.0.0. Kept only so that a 4.x value fails loudly: Terraform drops undeclared keys<br/>    # without a word.<br/>    key_source                = optional(string)<br/>    user_assigned_identity_id = optional(string)<br/>  })</pre> | `null` | no |
 | <a name="input_identity"></a> [identity](#input\_identity) | Account identity. SystemAssigned by default; pass UserAssigned (or the combined type) with identity\_ids to bring your own. | <pre>object({<br/>    type         = optional(string, "SystemAssigned")<br/>    identity_ids = optional(list(string))<br/>  })</pre> | `{}` | no |
 | <a name="input_job_schedules"></a> [job\_schedules](#input\_job\_schedules) | Job schedules keyed by an arbitrary name, each linking a runbook to a schedule (both must be<br/>defined above or already exist). parameters passes runbook parameters; run\_on targets a hybrid<br/>worker group. | <pre>map(object({<br/>    runbook_name  = string<br/>    schedule_name = string<br/>    parameters    = optional(map(string))<br/>    run_on        = optional(string)<br/>  }))</pre> | `{}` | no |
 | <a name="input_local_authentication_enabled"></a> [local\_authentication\_enabled](#input\_local\_authentication\_enabled) | Whether key-based (local) authentication is allowed. Off is the stronger posture (AAD only). | `bool` | `true` | no |
@@ -128,7 +128,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_automation_account"></a> [automation\_account](#output\_automation\_account) | The full automation account object. Sensitive as a whole because it carries the DSC/registration keys; the id, name, and identity outputs alongside stay plain for composition. |
 | <a name="output_automation_account_id"></a> [automation\_account\_id](#output\_automation\_account\_id) | The automation account id. |
 | <a name="output_automation_account_name"></a> [automation\_account\_name](#output\_automation\_account\_name) | The automation account name. |
