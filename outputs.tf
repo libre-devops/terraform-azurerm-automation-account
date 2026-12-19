@@ -15,7 +15,7 @@ output "automation_account_name" {
 }
 
 output "identity_principal_ids" {
-  description = "The account's { system_assigned } identity principal id (null where absent)."
+  description = "The account's { system_assigned } identity principal id: every account has one by default (null where identity is None or UserAssigned only)."
   value = {
     system_assigned = try(azurerm_automation_account.this.identity[0].principal_id, null)
   }

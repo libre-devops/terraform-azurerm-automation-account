@@ -14,9 +14,8 @@
 
 # Terraform Azure Automation Account
 
-Terraform module for Azure Automation, in the Libre DevOps style: fast to get going, secure by
-default, flexible when it matters. One account plus the child resources you actually run, each a
-tidy map.
+One Azure Automation account with its runbooks, schedules, runtime environments, typed variables,
+credentials and PowerShell module imports, each a map keyed by name.
 
 [![CI](https://github.com/libre-devops/terraform-azurerm-automation-account/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-automation-account/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azurerm-automation-account?sort=semver&label=release)](https://github.com/libre-devops/terraform-azurerm-automation-account/releases/latest)
@@ -40,26 +39,46 @@ module "automation_account" {
 }
 ```
 
-That single entry stands up a Basic account with a system-assigned identity. Every knob is an
-explicit override.
+That call creates a Basic account with a system-assigned identity. Every other setting has a
+default that a variable overrides.
 
-- **One account, children as maps.** The account is top-level (no tangled map-of-accounts); the
-  things you actually run, runbooks, schedules, runtime environments, variables, credentials, and
-  modules, are each a map keyed by name, cross-referenced by name so a `job_schedule` just names
-  the runbook and schedule it binds.
-- **Runbooks your way.** Provide the body inline with `content` or from a URI with
-  `publish_content_link`, and attach a `runtime_environment` (the modern PowerShell/Python
-  language-and-version model) rather than wrangling global modules; a validation makes sure every
-  runbook actually has a body.
+- **One account, children as maps.** The account is top-level; runbooks, schedules, runtime
+  environments, variables, credentials and modules are each a map keyed by name, and a
+  `job_schedule` names the runbook and schedule it binds.
+- **Runbooks.** Give the body inline with `content` or from a URI with `publish_content_link`, and
+  attach a `runtime_environment` (the PowerShell or Python language and version) instead of global
+  modules; a validation checks that every runbook has a body.
 - **Typed variables, one map.** `variables` is a single map where each entry's `type` (string,
   int, bool, datetime, or object) routes it to the right typed resource; set `encrypted = true`
   for secrets.
-- **Secure options.** System or user assigned identity, customer-managed key `encryption`,
-  `public_network_access_enabled`, and `local_authentication_enabled` are all exposed.
+- **Identity and security settings.** A system-assigned identity unless `identity` is set
+  (`identity = { type = "None" }` for none, or user-assigned identities with `identity_ids`),
+  customer-managed key `encryption`, `public_network_access_enabled` and
+  `local_authentication_enabled`. The `identity_principal_ids` output gives the system-assigned
+  principal id.
 
-Deliberately scoped: the account plus the productive child resources, not the full DSC,
-hybrid-worker, watcher, source-control, and software-update-configuration surface (compose those
-alongside if you need them).
+Scope: the account and the child resources above. DSC, hybrid workers, watchers, source control and
+software update configurations are not included; compose them alongside.
+
+## Upgrading from 5.0.x to 5.1.0
+
+`identity` now takes the shape every Libre DevOps module uses. An account without `identity` still
+gets a system-assigned identity, so its plan does not change. What changes:
+
+- `identity = { type = "None" }` leaves the account with no identity. `identity = null` used to do
+  that and now means SystemAssigned, so an account that passed `identity = null` gains a
+  system-assigned identity in place on the next apply; nothing is replaced. To keep it without one:
+
+  ```hcl
+  identity = { type = "None" }
+  ```
+
+- `identity.type` is required. `identity = {}`, which gave a system-assigned identity before,
+  fails the plan: remove the line (unset means SystemAssigned) or write
+  `identity = { type = "SystemAssigned" }`.
+- The plan checks what the provider or Azure refused at apply: `identity.type` must be `None`,
+  `SystemAssigned`, `UserAssigned` or `"SystemAssigned, UserAssigned"`; `identity_ids` is required
+  for a `UserAssigned` type and not allowed for the others; and `encryption` needs an identity.
 
 ## Examples
 
@@ -109,7 +128,7 @@ No modules.
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_credentials"></a> [credentials](#input\_credentials) | Automation credentials (username/password pairs runbooks retrieve) keyed by name. | <pre>map(object({<br/>    username    = string<br/>    password    = string<br/>    description = optional(string)<br/>  }))</pre> | `{}` | no |
 | <a name="input_encryption"></a> [encryption](#input\_encryption) | Customer-managed key encryption. Null uses platform-managed keys. key\_source was removed in azurerm 5 and must be left unset: key\_vault\_key\_id alone selects the customer-managed key. | <pre>object({<br/>    key_vault_key_id = string<br/>    # Removed in 5.0.0. Kept only so that a 4.x value fails loudly: Terraform drops undeclared keys<br/>    # without a word.<br/>    key_source                = optional(string)<br/>    user_assigned_identity_id = optional(string)<br/>  })</pre> | `null` | no |
-| <a name="input_identity"></a> [identity](#input\_identity) | Account identity. SystemAssigned by default; pass UserAssigned (or the combined type) with identity\_ids to bring your own. | <pre>object({<br/>    type         = optional(string, "SystemAssigned")<br/>    identity_ids = optional(list(string))<br/>  })</pre> | `{}` | no |
+| <a name="input_identity"></a> [identity](#input\_identity) | Account identity. Unset (null) means SystemAssigned; { type = "None" } means no identity.<br/>UserAssigned or "SystemAssigned, UserAssigned" take identity\_ids. | <pre>object({<br/>    type         = string<br/>    identity_ids = optional(list(string))<br/>  })</pre> | `null` | no |
 | <a name="input_job_schedules"></a> [job\_schedules](#input\_job\_schedules) | Job schedules keyed by an arbitrary name, each linking a runbook to a schedule (both must be<br/>defined above or already exist). parameters passes runbook parameters; run\_on targets a hybrid<br/>worker group. | <pre>map(object({<br/>    runbook_name  = string<br/>    schedule_name = string<br/>    parameters    = optional(map(string))<br/>    run_on        = optional(string)<br/>  }))</pre> | `{}` | no |
 | <a name="input_local_authentication_enabled"></a> [local\_authentication\_enabled](#input\_local\_authentication\_enabled) | Whether key-based (local) authentication is allowed. Off is the stronger posture (AAD only). | `bool` | `true` | no |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for the account and its child resources. | `string` | n/a | yes |
@@ -132,7 +151,7 @@ No modules.
 | <a name="output_automation_account"></a> [automation\_account](#output\_automation\_account) | The full automation account object. Sensitive as a whole because it carries the DSC/registration keys; the id, name, and identity outputs alongside stay plain for composition. |
 | <a name="output_automation_account_id"></a> [automation\_account\_id](#output\_automation\_account\_id) | The automation account id. |
 | <a name="output_automation_account_name"></a> [automation\_account\_name](#output\_automation\_account\_name) | The automation account name. |
-| <a name="output_identity_principal_ids"></a> [identity\_principal\_ids](#output\_identity\_principal\_ids) | The account's { system\_assigned } identity principal id (null where absent). |
+| <a name="output_identity_principal_ids"></a> [identity\_principal\_ids](#output\_identity\_principal\_ids) | The account's { system\_assigned } identity principal id: every account has one by default (null where identity is None or UserAssigned only). |
 | <a name="output_runbook_ids"></a> [runbook\_ids](#output\_runbook\_ids) | Map of runbook name to id. |
 | <a name="output_runtime_environment_ids"></a> [runtime\_environment\_ids](#output\_runtime\_environment\_ids) | Map of runtime environment name to id. |
 | <a name="output_schedule_ids"></a> [schedule\_ids](#output\_schedule\_ids) | Map of schedule name to id. |

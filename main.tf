@@ -1,5 +1,11 @@
 locals {
   rg = provider::azurerm::parse_resource_id(var.resource_group_id)
+
+  # System-assigned unless the caller says otherwise: identity = { type = "None" } opts out.
+  identity = (
+    var.identity == null ? { type = "SystemAssigned", identity_ids = tolist(null) } :
+    var.identity.type == "None" ? null : var.identity
+  )
 }
 
 resource "azurerm_automation_account" "this" {
@@ -13,7 +19,7 @@ resource "azurerm_automation_account" "this" {
   local_authentication_enabled  = var.local_authentication_enabled
 
   dynamic "identity" {
-    for_each = var.identity != null ? [var.identity] : []
+    for_each = local.identity == null ? [] : [local.identity]
 
     content {
       type         = identity.value.type

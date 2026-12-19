@@ -24,15 +24,36 @@ variable "encryption" {
     condition     = try(var.encryption.key_source, null) == null
     error_message = "encryption.key_source was removed in 5.0.0 (azurerm 5): leave it unset, since key_vault_key_id alone selects the customer-managed key (Microsoft.Keyvault)."
   }
+
+  # The account reads the key with its identity, so a customer-managed key needs one.
+  validation {
+    condition     = var.encryption == null || try(var.identity.type, "SystemAssigned") != "None"
+    error_message = "encryption needs an identity on the account to read the key: leave identity unset (SystemAssigned) or give it a type other than None."
+  }
 }
 
 variable "identity" {
-  description = "Account identity. SystemAssigned by default; pass UserAssigned (or the combined type) with identity_ids to bring your own."
+  description = <<-DESC
+    Account identity. Unset (null) means SystemAssigned; { type = "None" } means no identity.
+    UserAssigned or "SystemAssigned, UserAssigned" take identity_ids.
+  DESC
   type = object({
-    type         = optional(string, "SystemAssigned")
+    type         = string
     identity_ids = optional(list(string))
   })
-  default = {}
+  default = null
+
+  validation {
+    condition     = var.identity == null || contains(["None", "SystemAssigned", "UserAssigned", "SystemAssigned, UserAssigned"], try(var.identity.type, ""))
+    error_message = "identity.type must be None, SystemAssigned, UserAssigned or \"SystemAssigned, UserAssigned\" (leave identity unset for SystemAssigned)."
+  }
+
+  validation {
+    condition = var.identity == null ? true : (
+      strcontains(try(var.identity.type, ""), "UserAssigned") ? length(coalesce(try(var.identity.identity_ids, null), [])) > 0 : length(coalesce(try(var.identity.identity_ids, null), [])) == 0
+    )
+    error_message = "identity_ids is required for a UserAssigned identity type and not allowed for None or SystemAssigned."
+  }
 }
 
 variable "job_schedules" {

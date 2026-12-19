@@ -35,8 +35,6 @@ module "automation_account" {
 
   name = local.aa_name
 
-  identity = { type = "SystemAssigned" }
-
   runtime_environments = {
     "pwsh-74" = { runtime_language = "PowerShell", runtime_version = "7.4" }
   }
