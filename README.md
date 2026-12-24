@@ -86,6 +86,23 @@ gets a system-assigned identity, so its plan does not change. What changes:
 - [`examples/complete`](./examples/complete) - a runtime environment, an inline and a URI runbook,
   a schedule, a job schedule linking them, typed variables, and a gallery module.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `managed_identity_present` | `azurerm_automation_account` | Add an identity block (or leave identity unset in the Libre DevOps module), so that runbooks can sign in to Azure without a password or certificate kept in the account. Ignore this if no runbook signs in to Azure, or if runbooks on a hybrid worker sign in as the worker's own machine, which stops working once the account has an identity. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
